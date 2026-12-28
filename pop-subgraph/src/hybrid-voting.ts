@@ -495,6 +495,9 @@ export function handleProposalExecuted(event: ProposalExecuted): void {
   proposal.status = "Executed";
   proposal.executedAt = event.block.timestamp;
   proposal.executedCallsCount = event.params.numCalls;
+  // A retry completed on-chain: the previous failure is no longer current.
+  proposal.executionFailed = false;
+  proposal.executionError = null;
 
   proposal.save();
 }

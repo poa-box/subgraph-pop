@@ -1651,6 +1651,7 @@ type ExecutorContract @entity(immutable: false) {
   organization: Organization! # Organization this ExecutorContract belongs to
   owner: Bytes!
   allowedCaller: Bytes # The governance contract authorized to call execute
+  lastCallerSetTransactionHash: Bytes # A same-transaction rotation can make BatchExecuted attribution ambiguous.
   pendingCaller: Bytes # Pending caller change (timelock)
   callerChangeEffectiveAt: BigInt # Timestamp when pending caller change can be accepted
   hatsContract: Bytes!
