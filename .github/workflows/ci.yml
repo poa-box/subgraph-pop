@@ -1,8 +1,8 @@
 name: Subgraph CI/CD
 
 on:
+  # Include stacked maintenance PRs; main remains the sole push/deploy branch.
   pull_request:
-    branches: [main]
     paths:
       - 'pop-subgraph/**'
       - 'peer-cashoutrelay-base/**'
@@ -46,6 +46,9 @@ jobs:
         working-directory: ${{ matrix.dir }}
       - run: node ../scripts/check-wasm-start.mjs build
         working-directory: ${{ matrix.dir }}
+      - name: Matchstick CI launcher unit tests
+        if: matrix.dir == 'pop-subgraph'
+        run: node --test scripts/run-matchstick-ci.test.cjs
 
   # The three deploy jobs below call a reusable workflow in another org and hand it
   # GRAPH_DEPLOY_KEY, so it is pinned to an immutable SHA rather than a branch ref. The pin
