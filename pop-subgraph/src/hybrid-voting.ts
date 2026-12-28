@@ -8,6 +8,7 @@ import {
   HatSet,
   NewProposal,
   NewHatProposal,
+  ProposalConfigV2,
   VoteCast,
   Winner,
   ProposalExecuted,
@@ -369,6 +370,21 @@ export function handleNewHatProposal(event: NewHatProposal): void {
 
   // Trigger IPFS fetch for proposal metadata (description and option names)
   createProposalMetadataDataSource(event.params.descriptionHash, proposalId);
+}
+
+/**
+ * Carries the creation-time V2 configuration. Current protocol emits this
+ * after the New(Hat)Proposal in the same transaction. Never create a
+ * partial proposal or backfill an unknown historical value from today's config.
+ */
+export function handleProposalConfigV2(event: ProposalConfigV2): void {
+  let proposalId = event.address.toHexString() + "-" + event.params.id.toString();
+  let proposal = Proposal.load(proposalId);
+  if (!proposal || !proposal.transactionHash.equals(event.transaction.hash)) return;
+
+  proposal.quorumOverride = event.params.quorumOverride;
+  proposal.equalWeight = event.params.equalWeight;
+  proposal.save();
 }
 
 /**

@@ -620,6 +620,10 @@ type Proposal @entity(immutable: false) {
   endTimestamp: BigInt!
   isHatRestricted: Boolean! # true for NewHatProposal, false for NewProposal
   restrictedHatIds: [BigInt!] # only for hat-restricted proposals
+  # Nullable until a ProposalConfigV2 log is indexed: zero means the configured default,
+  # false means explicitly non-equal weighting. Never infer either for historical proposals.
+  quorumOverride: BigInt # uint32
+  equalWeight: Boolean
   status: ProposalStatus!
   votes: [Vote!]! @derivedFrom(field: "proposal")
   batchExecutions: [BatchExecution!]! @derivedFrom(field: "hybridProposal") # Link to executions
@@ -718,6 +722,10 @@ type DDVProposal @entity(immutable: false) {
   endTimestamp: BigInt!
   isHatRestricted: Boolean! # true for NewHatProposal, false for NewProposal
   restrictedHatIds: [BigInt!] # only for hat-restricted proposals
+  # Nullable until a ProposalConfigV2 log is indexed: zero means the configured default,
+  # false means explicitly non-equal weighting. Never infer either for historical proposals.
+  quorumOverride: BigInt # uint32
+  equalWeight: Boolean
   status: DDVProposalStatus!
   votes: [DDVVote!]! @derivedFrom(field: "proposal")
   batchExecutions: [BatchExecution!]! @derivedFrom(field: "ddvProposal") # Link to executions
