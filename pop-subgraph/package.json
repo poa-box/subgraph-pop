@@ -12,7 +12,7 @@
     "create-local": "graph create --node http://localhost:8020/ poa-arb-v-1",
     "remove-local": "graph remove --node http://localhost:8020/ poa-arb-v-1",
     "deploy-local": "graph deploy --node http://localhost:8020/ --ipfs http://localhost:5001 poa-arb-v-1",
-    "test": "graph test --version 0.6.0"
+    "test": "node ../scripts/run-matchstick-ci.cjs"
   },
   "dependencies": {
     "@graphprotocol/graph-cli": "^0.98.1",

@@ -8,6 +8,7 @@ import {
   HatSet,
   NewProposal,
   NewHatProposal,
+  ProposalConfigV2,
   VoteCast,
   Winner,
   ProposalExecuted,
@@ -372,6 +373,21 @@ export function handleNewHatProposal(event: NewHatProposal): void {
 }
 
 /**
+ * Carries the creation-time V2 configuration. Current protocol emits this
+ * after the New(Hat)Proposal in the same transaction. Never create a
+ * partial proposal or backfill an unknown historical value from today's config.
+ */
+export function handleProposalConfigV2(event: ProposalConfigV2): void {
+  let proposalId = event.address.toHexString() + "-" + event.params.id.toString();
+  let proposal = Proposal.load(proposalId);
+  if (!proposal || !proposal.transactionHash.equals(event.transaction.hash)) return;
+
+  proposal.quorumOverride = event.params.quorumOverride;
+  proposal.equalWeight = event.params.equalWeight;
+  proposal.save();
+}
+
+/**
  * Handler for VoteCast event
  * Records a vote on a proposal
  */
@@ -479,6 +495,9 @@ export function handleProposalExecuted(event: ProposalExecuted): void {
   proposal.status = "Executed";
   proposal.executedAt = event.block.timestamp;
   proposal.executedCallsCount = event.params.numCalls;
+  // A retry completed on-chain: the previous failure is no longer current.
+  proposal.executionFailed = false;
+  proposal.executionError = null;
 
   proposal.save();
 }

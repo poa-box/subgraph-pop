@@ -10,7 +10,7 @@
     "create-local": "graph create --node http://localhost:8020/ peer-cashoutrelay-base",
     "remove-local": "graph remove --node http://localhost:8020/ peer-cashoutrelay-base",
     "deploy-local": "graph deploy --node http://localhost:8020/ --ipfs http://localhost:5001 peer-cashoutrelay-base",
-    "test": "graph test --version 0.6.0"
+    "test": "node ../scripts/run-matchstick-ci.cjs"
   },
   "dependencies": {
     "@graphprotocol/graph-cli": "^0.98.1",

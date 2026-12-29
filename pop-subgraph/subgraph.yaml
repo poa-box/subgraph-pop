@@ -596,6 +596,8 @@ templates:
           handler: handleNewProposal
         - event: NewHatProposal(uint256,bytes,bytes32,uint8,uint64,uint64,uint256[])
           handler: handleNewHatProposal
+        - event: ProposalConfigV2(indexed uint256,uint32,bool)
+          handler: handleProposalConfigV2
         - event: VoteCast(indexed uint256,indexed
             address,uint8[],uint8[],uint256[],uint64)
           handler: handleVoteCast
@@ -650,6 +652,8 @@ templates:
           handler: handleNewProposal
         - event: NewHatProposal(uint256,bytes,bytes32,uint8,uint64,uint64,uint256[])
           handler: handleNewHatProposal
+        - event: ProposalConfigV2(indexed uint256,uint32,bool)
+          handler: handleProposalConfigV2
         - event: VoteCast(uint256,address,uint8[],uint8[])
           handler: handleVoteCast
         - event: Winner(uint256,uint256,bool)

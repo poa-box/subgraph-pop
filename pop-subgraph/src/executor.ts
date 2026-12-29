@@ -43,6 +43,7 @@ export function handleCallerSet(event: CallerSetEvent): void {
   let executor = ExecutorContract.load(contractAddress);
   if (executor) {
     executor.allowedCaller = event.params.caller;
+    executor.lastCallerSetTransactionHash = event.transaction.hash;
     // Clear pending caller change state when caller is actually set
     executor.pendingCaller = null;
     executor.callerChangeEffectiveAt = null;
@@ -135,7 +136,12 @@ export function handleBatchExecuted(event: BatchExecutedEvent): void {
 
       // allowedCaller is nullable until the first CallerSet; without it there is nothing to
       // disambiguate on, so leave both relations unset rather than guess.
-      if (callerOrNull !== null) {
+      // CallerSet may be emitted INSIDE the very batch whose trailing BatchExecuted
+      // we are indexing. The stored caller then names the successor, not necessarily
+      // the governor that authorized execution. Leave such a batch unattributed.
+      let lastCallerSetTx = executor.lastCallerSetTransactionHash;
+      let ambiguousRotation = lastCallerSetTx !== null && (lastCallerSetTx as Bytes).equals(event.transaction.hash);
+      if (callerOrNull !== null && !ambiguousRotation) {
         let caller = callerOrNull as Bytes;
         let matched = false;
 
@@ -154,8 +160,17 @@ export function handleBatchExecuted(event: BatchExecutedEvent): void {
           let ddvAddress = ddv as Bytes;
           if (caller.equals(ddvAddress)) {
             let ddvId = ddvAddress.toHexString() + "-" + proposalId.toString();
-            if (DDVProposal.load(ddvId) != null) {
+            let proposal = DDVProposal.load(ddvId);
+            if (proposal !== null) {
               batch.ddvProposal = ddvId;
+              // DDV Winner(valid) also fires on failed execution and has no
+              // didExecute flag. Only a nonempty, unambiguously attributed
+              // executor batch is positive evidence that a retry succeeded.
+              if (event.params.calls.gt(BigInt.zero()) && proposal.executionFailed) {
+                proposal.executionFailed = false;
+                proposal.executionError = null;
+                proposal.save();
+              }
             }
           }
         }
