@@ -37,7 +37,7 @@ POP is deployed on **Arbitrum One** (the identity home chain) and **Gnosis**. Th
 
 Live query URLs are listed on each subgraph's page in [The Graph Studio](https://thegraph.com/studio/). Deployments are continuous: a merge to `main` touching `pop-subgraph/**`, `peer-cashoutrelay-base/**`, `scripts/**`, or `.github/workflows/**` runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml). All three deploy jobs are *started*, but the reusable workflow they call filters by its own `working-directory`, so each one only builds, tests and deploys when that subgraph actually changed. A `pop-subgraph/**` change therefore does not redeploy the Base subgraph, and a `scripts/**` or workflow-only change deploys nothing — it just runs the `wasm-start-guard`.
 
-Hardcoded entry-point addresses live in [`pop-subgraph/networks.json`](pop-subgraph/networks.json): `GovernanceFactory`, `PoaManager`, `ImplementationRegistry`, `PoaManagerHub`, `PoaManagerSatellite`, `Hats`, and `PoaDKIMRegistry`. Everything else (per-org TaskManager, HybridVoting, EligibilityModule, etc.) is discovered dynamically via templates as orgs deploy.
+[networks.json](pop-subgraph/networks.json) lists the static sources for each network, including the original and replacement governance factories and authority routers. Templates discover per-org contracts as orgs deploy.
 
 ### RPC requirement: this subgraph needs an archive node
 
@@ -168,7 +168,7 @@ The stack bind-mounts its state into `pop-subgraph/data/` (gitignored). Delete t
 
 ### Updating addresses for a new POP deployment
 
-When POP redeploys, only the hardcoded entry points in `networks.json` need new addresses — currently seven per network (`GovernanceFactory`, `PoaManager`, `ImplementationRegistry`, `PoaManagerHub`, `PoaManagerSatellite`, `Hats`, `PoaDKIMRegistry`). Everything else is discovered dynamically. The procedure — including the binary-search script for finding `startBlock` — is documented in [`CLAUDE.md`](CLAUDE.md) under *Updating the Subgraph for a New Deployment*.
+For a replacement contract at a new address, add a data source to [subgraph.yaml](pop-subgraph/subgraph.yaml) and both networks in [networks.json](pop-subgraph/networks.json). Keep earlier sources so a full reindex can recover their events. Start at the deployment block to include constructor logs. See [the router migration](pop-subgraph/docs/WAVE-E-ACCESS-V2.md#4-data-sources) for an example and [CLAUDE.md](CLAUDE.md) for finding deployment blocks.
 
 ---
 

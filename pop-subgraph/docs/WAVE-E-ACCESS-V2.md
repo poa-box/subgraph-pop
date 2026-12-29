@@ -30,8 +30,8 @@ removes or renames an existing entity.
 | `PendingAction` | `authority-pendingId` | The review-window ledger: `Pending` → `Cancelled` / `Voided` / `Finalized`. |
 | `ConfigLintEvent` | txHash-logIndex | Non-reverting config warnings (`QuorumNoOp`, `SelfVoucher`, …). |
 | `SubjectMembershipEvent` | txHash-logIndex | The activity feed: the seven disjoint verbs, rendered verbatim. |
-| `AuthorityRouterContract` | router address | The per-chain singleton (hats / orgRegistry / paymasterHub / admin). |
-| `RouterBinding` | `router-topHatDomain` | An org's legacy-id binding. The bind IS the cutover marker. |
+| `AuthorityRouterContract` | router address | One row per deployment (hats / orgRegistry / paymasterHub / admin). |
+| `RouterBinding` | `router-topHatDomain` | An org's legacy-id binding on one router. |
 
 `Organization` gains `membershipAuthority` and a derived `subjects` list. Nothing else changes.
 
@@ -197,29 +197,26 @@ that follow `registerOrgContract`.
   `typeId == keccak256("MembershipAuthority")`
   (`0xdff254c0d9c318c4e70eac95af4c0c9189e13f9d51ae2cfe2c1c446c4775ddb8`), mirroring the
   `ZkEmailInvites` wiring. 33 handlers cover the full frozen event vocabulary.
-* **`AuthorityRouter` static dataSource** — the router is a per-chain PROTOCOL SINGLETON, not a
-  per-org module. Its address is CREATE3-derived from
-  `(typeName="AuthorityRouterProxy", version="v1")` through the `DeterministicDeployer` at
-  `0x4aC8B5ebEb9D8C3dE3180ddF381D552d59e8835a`, so it is **identical on gnosis and arbitrum-one**:
+* **Router and governance factory data sources.** Both chains use the same replacement
+  addresses. Each source starts at its deployment block. Retain the original GovernanceFactory
+  source on each chain to recover historical governance modules.
 
-  ```
-  salt  = keccak256("POA_IMPL" ++ keccak256("AuthorityRouterProxy") ++ keccak256("v1"))
-        = 0x12ab87b08971ff580d5f490a8bbc45e833b42ef368e5728768ad4756d41d0f7d
-  proxy = CREATE2(DeterministicDeployer, salt, solady CREATE3 proxy initcode hash)
-        = 0x2d3406ae376dBea86F246D40cbC1189cea950de2
-  ROUTER = CREATE(proxy, nonce 1)
-        = 0x9591d1e139dcFBe0BA12D6477b85D1035a2417F1
-  ```
+  | Source | Address | Gnosis | Arbitrum One |
+  | --- | --- | ---: | ---: |
+  | GovernanceFactoryV21 | `0x6E246Fb5393f066467db8095E9B7a3813d456246` | 48285473 | 505999698 |
+  | GovernanceFactoryV22 | `0x73Abf3B0F40DdeDFEc79A615F9F0B4E273B4362B` | 49724506 | 532187501 |
+  | AuthorityRouter | `0x9591d1e139dcFBe0BA12D6477b85D1035a2417F1` | 47933774 | 498776705 |
+  | AuthorityRouterV2 | `0x70dE0a6b7E47b5fb8Bc29504e9E6C3BEb9BDa6EA` | 50028855 | 537625968 |
 
-  The derivation was validated against a live control: the same formula reproduces the deployed
-  PaymasterHub v19 impl (`0xE398A26c044dbcfb12B4D1714c66029e7C84ADe7`) exactly.
+  The V2 constructor imports three domains on Gnosis (1077, 1079, 1342) and one on Arbitrum
+  One (93). It emits `AuthorityBound` for each. The authority's `routerBinding` follows the new
+  row immediately. The new row has its own `boundAt`, while `cutoverAt` records the original
+  continuous migration. An unbind followed by a new bind starts a new cutover.
 
-  **`startBlock` in `networks.json` is a documented PLACEHOLDER** — the singleton has not been
-  deployed yet (Access-v2 step-0 protocol wave). The values are the newest known infra block per
-  chain (arbitrum-one `489000759`, gnosis `47420018`), which are always ≤ the eventual deploy block,
-  so no event can be missed; they only cost a slightly longer scan. **Tighten them to the real
-  deploy block before publishing** (see the gate below). If the protocol wave ships the router under
-  a different `(typeName, version)`, the ADDRESS changes too and both files must be updated.
+  The old source's `successor` context points to V2 on both networks. Once the replacement
+  appears, the old router updates only its own rows. The binding reflects the constructor
+  import. Check the registry and paymaster separately to confirm when their reader pointers
+  changed.
 
 ---
 
@@ -233,8 +230,8 @@ Ordering requirement from spec §6 step 0 item 7:
 
 Concretely:
 
-1. Land the router's real address/startBlock in `networks.json` after the step-0 protocol wave
-   broadcasts (both chains).
+1. Verify both built manifests against the deployment blocks above and confirm the old
+   source’s `successor` matches the new router address.
 2. `yarn codegen && yarn build && yarn test && subgraph-lint` from `pop-subgraph/`.
 3. Deploy to Studio (`yarn deploy:gnosis`, `yarn deploy:arbitrum-one`; CI also does this on merge to
    main).
@@ -257,7 +254,7 @@ Two build gotchas worth knowing:
 
 ## 6. Tests
 
-`yarn test` — 482 total (390 pre-existing on `origin/main` b3e5fc2 + 92 new):
+Run `yarn test` for the full suite. Access v2 coverage includes the following files.
 
 * `tests/membership-authority.test.ts` (75) — per-handler coverage, one test per FOLD ARM plus the
   precedence ordering, the accepted mirror (paused-seed flag, idempotent mints, unported burn,
@@ -265,8 +262,8 @@ Two build gotchas worth knowing:
   EVENT-LAW replays: one test per contract path that deletes a rule slot (renounce delegable vs
   sticky, soft remove, withdrawOffer, cancel-of-offer, unremove, finalize(Remove)), replaying the
   exact log sequence the contract emits.
-* `tests/authority-router.test.ts` (5) — singleton wiring, bind-as-cutover-marker, unbind rollback,
-  re-bind.
+* `tests/authority-router.test.ts` covers router configuration, constructor imports, the cutover
+  timestamp, late legacy events, rollback and re-binding.
 * `tests/access-v2-ceremony.test.ts` (12) — the integration replay of the REAL migration sequence
   from `script/accessv2/AccessV2MigrationBase.sol` (registration → admin-subject-first seed → role
   subjects → live-default adoption → perms/lint → memberships/bans/vouch/email → cutover in
@@ -288,9 +285,9 @@ machine-checkable form of the zero-eth_calls rule.
 
 ## 7. Open items
 
-1. **Router address/startBlock are pre-deployment.** Both must be re-confirmed against the actual
-   step-0 broadcast before publishing. If the deploy uses a different `(typeName, version)` pair the
-   address changes.
+1. **Check the reindex.** Verify the four imported domains above across the two chains.
+   Follow `MembershipAuthorityContract.routerBinding` for the latest row. Historical rows on
+   the previous router may still have `isBound = true`.
 2. **Legacy vs v2 duality.** During the migration window an org can have BOTH a legacy
    `EligibilityModule` and a `MembershipAuthority`. Consumers should prefer
    `Organization.membershipAuthority` when non-null, and treat `RouterBinding.isBound` /

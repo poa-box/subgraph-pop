@@ -83,7 +83,7 @@ describe("GovernanceFactory", () => {
     );
   });
 
-  test("Multiple modules can be deployed for different orgs", () => {
+  test("Modules from original and replacement factories coexist across orgs", () => {
     let orgId1 = Bytes.fromHexString(
       "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
     );
@@ -123,6 +123,8 @@ describe("GovernanceFactory", () => {
       owner
     );
 
+    event1.address = Address.fromString("0x7b023b9566b96616d54935ae8de80579c93f62ac");
+    event2.address = Address.fromString("0x73abf3b0f40ddedfec79a615f9f0b4e273b4362b");
     handleModuleDeployed(event1);
     handleModuleDeployed(event2);
 

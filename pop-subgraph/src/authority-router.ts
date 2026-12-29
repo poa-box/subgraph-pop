@@ -1,15 +1,8 @@
-// ACCESS V2 — AuthorityRouter mapping (protocol-owned singleton, one per chain).
-//
-// The router is what PaymasterHub.hats (and any other chain-wide reader) points at after the §6
-// step-0.5 repoint. It answers the IHats read subset for BOUND legacy id ranges by delegating to
-// the org's MembershipAuthority, and passes everything else through to real Hats.
-//
-// Only the BINDING surface is indexable, and it is the exact on-chain marker of an org's cutover:
-// `AuthorityBound` is ordered BEFORE the legacy-hat toggle-off inside the atomic cutover batch, so
-// the bind timestamp IS the moment the org's adopted ids flipped from passthrough to
-// authority-native. `AuthorityUnbound` is the rollback path.
+// Each router has its own binding history. The replacement imports active bindings by
+// emitting AuthorityBound during construction, before the protocol readers switch.
+// The authority tracks the newest binding and the time the org first cut over to it.
 
-import { Address, BigInt, Bytes, ethereum } from "@graphprotocol/graph-ts";
+import { BigInt, Bytes, dataSource, ethereum } from "@graphprotocol/graph-ts";
 import {
   RouterInitialized as RouterInitializedEvent,
   PaymasterHubSet as PaymasterHubSetEvent,
@@ -62,11 +55,20 @@ export function handleRouterPaymasterHubSet(event: PaymasterHubSetEvent): void {
   router.save();
 }
 
-/**
- * AuthorityBound — THE CUTOVER MARKER. The router keys bindings by TOPHAT DOMAIN (bits 224–255 of
- * the org's adopted legacy ids), so the row is keyed the same way; a rollback unbind keeps the row
- * with isBound = false and a re-bind reuses it.
- */
+// Only the legacy source declares a successor. Keep indexing its own rows after
+// replacement, but never let a retired router change the shared membership state.
+function isSuperseded(): boolean {
+  let successor = dataSource.context().get("successor");
+  return successor != null && AuthorityRouterContract.load(successor.toBytes()) != null;
+}
+
+function continuesBinding(priorId: string | null, event: AuthorityBoundEvent): boolean {
+  if (priorId === null) return false;
+  let prior = RouterBinding.load(priorId);
+  return prior != null && prior.isBound && prior.authority.equals(event.params.authority)
+    && prior.orgIdHash.equals(event.params.orgId) && prior.topHatDomain.equals(event.params.topHatDomain);
+}
+
 export function handleAuthorityBound(event: AuthorityBoundEvent): void {
   let router = getOrCreateRouter(event.address, event);
   let id = bindingId(event.address, event.params.topHatDomain);
@@ -93,11 +95,16 @@ export function handleAuthorityBound(event: AuthorityBoundEvent): void {
   let authority = MembershipAuthorityContract.load(event.params.authority);
   if (authority != null) {
     binding.authorityContract = authority.id;
-    authority.routerBinding = binding.id;
-    authority.isRouterBound = true;
-    authority.cutoverAt = event.block.timestamp;
-    authority.lastUpdatedAt = event.block.timestamp;
-    authority.save();
+    if (!isSuperseded()) {
+      if (!authority.isRouterBound || authority.cutoverAt === null ||
+          !continuesBinding(authority.routerBinding, event)) {
+        authority.cutoverAt = event.block.timestamp;
+      }
+      authority.routerBinding = binding.id;
+      authority.isRouterBound = true;
+      authority.lastUpdatedAt = event.block.timestamp;
+      authority.save();
+    }
   }
   binding.save();
 
@@ -111,7 +118,8 @@ export function handleAuthorityBound(event: AuthorityBoundEvent): void {
 /** AuthorityUnbound — the rollback path: adopted ids fall back to passthrough to real Hats. */
 export function handleAuthorityUnbound(event: AuthorityUnboundEvent): void {
   let router = getOrCreateRouter(event.address, event);
-  let binding = RouterBinding.load(bindingId(event.address, event.params.topHatDomain));
+  let id = bindingId(event.address, event.params.topHatDomain);
+  let binding = RouterBinding.load(id);
   if (binding != null) {
     binding.isBound = false;
     binding.unboundAt = event.block.timestamp;
@@ -120,7 +128,7 @@ export function handleAuthorityUnbound(event: AuthorityUnboundEvent): void {
   }
 
   let authority = MembershipAuthorityContract.load(event.params.authority);
-  if (authority != null) {
+  if (authority != null && authority.routerBinding == id && !isSuperseded()) {
     authority.isRouterBound = false;
     authority.lastUpdatedAt = event.block.timestamp;
     authority.save();

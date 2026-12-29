@@ -4,6 +4,14 @@
       "address": "0x24Fd3b269905AF10A6E5c67D93F0502Cd11Af875",
       "startBlock": 447059876
     },
+    "GovernanceFactoryV21": {
+      "address": "0x6E246Fb5393f066467db8095E9B7a3813d456246",
+      "startBlock": 505999698
+    },
+    "GovernanceFactoryV22": {
+      "address": "0x73Abf3B0F40DdeDFEc79A615F9F0B4E273B4362B",
+      "startBlock": 532187501
+    },
     "PoaManager": {
       "address": "0xFF585Fae4A944cD173B19158C6FC5E08980b0815",
       "startBlock": 447059849
@@ -30,13 +38,25 @@
     },
     "AuthorityRouter": {
       "address": "0x9591d1e139dcFBe0BA12D6477b85D1035a2417F1",
-      "startBlock": 489000759
+      "startBlock": 498776705
+    },
+    "AuthorityRouterV2": {
+      "address": "0x70dE0a6b7E47b5fb8Bc29504e9E6C3BEb9BDa6EA",
+      "startBlock": 537625968
     }
   },
   "gnosis": {
     "GovernanceFactory": {
       "address": "0x7B023B9566b96616D54935AE8De80579c93f62aC",
       "startBlock": 45408008
+    },
+    "GovernanceFactoryV21": {
+      "address": "0x6E246Fb5393f066467db8095E9B7a3813d456246",
+      "startBlock": 48285473
+    },
+    "GovernanceFactoryV22": {
+      "address": "0x73Abf3B0F40DdeDFEc79A615F9F0B4E273B4362B",
+      "startBlock": 49724506
     },
     "PoaManager": {
       "address": "0x794fD39e75140ee1545B1B022E5486B7c863789b",
@@ -64,7 +84,11 @@
     },
     "AuthorityRouter": {
       "address": "0x9591d1e139dcFBe0BA12D6477b85D1035a2417F1",
-      "startBlock": 47420018
+      "startBlock": 47933774
+    },
+    "AuthorityRouterV2": {
+      "address": "0x70dE0a6b7E47b5fb8Bc29504e9E6C3BEb9BDa6EA",
+      "startBlock": 50028855
     }
   }
 }
