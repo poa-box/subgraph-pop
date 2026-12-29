@@ -3,10 +3,11 @@ import {
   describe,
   test,
   clearStore,
+  dataSourceMock,
   afterEach,
   beforeEach
 } from "matchstick-as/assembly/index";
-import { Address, BigInt, Bytes } from "@graphprotocol/graph-ts";
+import { Address, BigInt, Bytes, DataSourceContext } from "@graphprotocol/graph-ts";
 import {
   handleRouterInitialized,
   handleRouterPaymasterHubSet,
@@ -25,8 +26,9 @@ import { Organization } from "../generated/schema";
 
 const MEMBERSHIP_AUTHORITY_TYPE_ID = "0xdff254c0d9c318c4e70eac95af4c0c9189e13f9d51ae2cfe2c1c446c4775ddb8";
 
-// The CREATE3 singleton address — identical on gnosis and arbitrum-one (see networks.json).
+// These deployments have the same addresses on both chains.
 const ROUTER = "0x9591d1e139dcfbe0ba12d6477b85d1035a2417f1";
+const ROUTER_V2 = "0x70de0a6b7e47b5fb8bc29504e9e6c3beb9bda6ea";
 const HATS = "0x3bc1a0ad72417f2d411118085256fc53cbddd137";
 const ORG_REGISTRY = "0x3744b372abc41589226313f2bb1db3acaa22a854";
 const PAYMASTER = "0xdef1038c297493c0b5f82f0cdb49e929b53b4108";
@@ -77,7 +79,20 @@ function setupOrgWithAuthority(): void {
   );
 }
 
+function useLegacySource(): void {
+  let context = new DataSourceContext();
+  context.setBytes("successor", Bytes.fromHexString(ROUTER_V2));
+  dataSourceMock.setAddressAndContext(ROUTER, context);
+}
+
+function bindAt(source: Address, timestamp: i32): void {
+  let event = createAuthorityBoundEvent(source, orgId(), domain(), Address.fromString(AUTHORITY));
+  event.block.timestamp = BigInt.fromI32(timestamp);
+  handleAuthorityBound(event);
+}
+
 afterEach(() => {
+  dataSourceMock.resetValues();
   clearStore();
 });
 
@@ -147,6 +162,56 @@ describe("AuthorityRouter", () => {
     assert.fieldEquals("RouterBinding", bindingId(), "isBound", "true");
     assert.fieldEquals("AuthorityRouterContract", ROUTER, "bindingCount", "1");
     assert.entityCount("RouterBinding", 1);
+  });
+
+  test("constructor import moves the link without restarting the org's cutover", () => {
+    useLegacySource();
+    bindAt(router(), 1100);
+    dataSourceMock.resetValues();
+    let replacement = Address.fromString(ROUTER_V2);
+    let newId = ROUTER_V2 + "-" + TOPHAT_DOMAIN.toString();
+    handleRouterInitialized(createRouterInitializedEvent(
+      replacement, Address.fromString(HATS), Address.fromString(ORG_REGISTRY), Address.fromString(ADMIN)
+    ));
+    bindAt(replacement, 2200);
+
+    assert.entityCount("AuthorityRouterContract", 2);
+    assert.entityCount("RouterBinding", 2);
+    assert.fieldEquals("AuthorityRouterContract", ROUTER, "bindingCount", "1");
+    assert.fieldEquals("AuthorityRouterContract", ROUTER_V2, "bindingCount", "1");
+    assert.fieldEquals("RouterBinding", bindingId(), "boundAt", "1100");
+    assert.fieldEquals("RouterBinding", newId, "boundAt", "2200");
+    assert.fieldEquals("MembershipAuthorityContract", AUTHORITY, "routerBinding", newId);
+    assert.fieldEquals("MembershipAuthorityContract", AUTHORITY, "cutoverAt", "1100");
+
+    useLegacySource();
+    handleAuthorityUnbound(
+      createAuthorityUnboundEvent(router(), orgId(), domain(), Address.fromString(AUTHORITY))
+    );
+    assert.fieldEquals("RouterBinding", bindingId(), "isBound", "false");
+    assert.fieldEquals("MembershipAuthorityContract", AUTHORITY, "isRouterBound", "true");
+    bindAt(router(), 3300);
+    assert.fieldEquals("RouterBinding", bindingId(), "boundAt", "3300");
+    assert.fieldEquals("MembershipAuthorityContract", AUTHORITY, "routerBinding", newId);
+    assert.fieldEquals("MembershipAuthorityContract", AUTHORITY, "lastUpdatedAt", "2200");
+    assert.fieldEquals("MembershipAuthorityContract", AUTHORITY, "cutoverAt", "1100");
+  });
+
+  test("only the replacement can resume membership routing after a rollback", () => {
+    let replacement = Address.fromString(ROUTER_V2);
+    bindAt(replacement, 2200);
+    handleAuthorityUnbound(
+      createAuthorityUnboundEvent(replacement, orgId(), domain(), Address.fromString(AUTHORITY))
+    );
+    useLegacySource();
+    bindAt(router(), 3300);
+    assert.fieldEquals("MembershipAuthorityContract", AUTHORITY, "isRouterBound", "false");
+
+    dataSourceMock.resetValues();
+    bindAt(replacement, 4400);
+    assert.fieldEquals("MembershipAuthorityContract", AUTHORITY, "isRouterBound", "true");
+    assert.fieldEquals("MembershipAuthorityContract", AUTHORITY, "cutoverAt", "4400");
+    assert.fieldEquals("AuthorityRouterContract", ROUTER_V2, "bindingCount", "1");
   });
 
   test("a bind whose authority is not yet indexed still records the binding", () => {

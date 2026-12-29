@@ -25,6 +25,49 @@ dataSources:
             bytes32,address,address,bool,address)
           handler: handleModuleDeployed
       file: ./src/governance-factory.ts
+  # Keep the original source for existing modules. V21 and V22 share its event ABI.
+  - kind: ethereum
+    name: GovernanceFactoryV21
+    network: arbitrum-one
+    source:
+      abi: GovernanceFactory
+      address: "0x6E246Fb5393f066467db8095E9B7a3813d456246"
+      startBlock: 505999698
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.9
+      language: wasm/assemblyscript
+      entities:
+        - GovernanceModule
+      abis:
+        - name: GovernanceFactory
+          file: ./abis/GovernanceFactory.json
+      eventHandlers:
+        - event: ModuleDeployed(indexed bytes32,indexed
+            bytes32,address,address,bool,address)
+          handler: handleModuleDeployed
+      file: ./src/governance-factory.ts
+  - kind: ethereum
+    name: GovernanceFactoryV22
+    network: arbitrum-one
+    source:
+      abi: GovernanceFactory
+      address: "0x73Abf3B0F40DdeDFEc79A615F9F0B4E273B4362B"
+      startBlock: 532187501
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.9
+      language: wasm/assemblyscript
+      entities:
+        - GovernanceModule
+      abis:
+        - name: GovernanceFactory
+          file: ./abis/GovernanceFactory.json
+      eventHandlers:
+        - event: ModuleDeployed(indexed bytes32,indexed
+            bytes32,address,address,bool,address)
+          handler: handleModuleDeployed
+      file: ./src/governance-factory.ts
   - kind: ethereum
     name: PoaManager
     network: arbitrum-one
@@ -215,23 +258,46 @@ dataSources:
         - event: OwnershipTransferred(indexed address,indexed address)
           handler: handleDkimOwnershipTransferred
       file: ./src/poa-dkim-registry.ts
-  # ACCESS V2 — AuthorityRouter is a per-chain PROTOCOL SINGLETON (one instance, not a per-org
-  # module), so it is a static dataSource rather than a template. Its address is CREATE3-derived
-  # from (typeName="AuthorityRouterProxy", version="v1") through the DeterministicDeployer at
-  # 0x4aC8B5ebEb9D8C3dE3180ddF381D552d59e8835a, so it is IDENTICAL on gnosis and arbitrum-one:
-  # 0x9591d1e139dcFBe0BA12D6477b85D1035a2417F1 (address-only derivation, independent of initcode).
-  #
-  # STARTBLOCK IS A PLACEHOLDER: the singleton is deployed by the Access-v2 step-0 protocol wave,
-  # which has NOT broadcast yet. The values in networks.json are the newest known infra blocks per
-  # chain (always <= the router deploy block, so nothing is missed — only a slightly longer scan).
-  # TIGHTEN THEM TO THE ACTUAL DEPLOY BLOCK before the publish gate (see docs/WAVE-E-ACCESS-V2.md).
+  # Index both routers from deployment. V2 emits the imported bindings in its constructor.
   - kind: ethereum
     name: AuthorityRouter
     network: arbitrum-one
+    context:
+      successor:
+        type: Bytes
+        data: "0x70dE0a6b7E47b5fb8Bc29504e9E6C3BEb9BDa6EA"
     source:
       abi: AuthorityRouter
       address: "0x9591d1e139dcFBe0BA12D6477b85D1035a2417F1"
-      startBlock: 489000759
+      startBlock: 498776705
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.9
+      language: wasm/assemblyscript
+      entities:
+        - AuthorityRouterContract
+        - RouterBinding
+        - MembershipAuthorityContract
+      abis:
+        - name: AuthorityRouter
+          file: ./abis/AuthorityRouter.json
+      eventHandlers:
+        - event: RouterInitialized(indexed address,indexed address,indexed address)
+          handler: handleRouterInitialized
+        - event: PaymasterHubSet(indexed address)
+          handler: handleRouterPaymasterHubSet
+        - event: AuthorityBound(indexed bytes32,indexed uint256,indexed address)
+          handler: handleAuthorityBound
+        - event: AuthorityUnbound(indexed bytes32,indexed uint256,indexed address)
+          handler: handleAuthorityUnbound
+      file: ./src/authority-router.ts
+  - kind: ethereum
+    name: AuthorityRouterV2
+    network: arbitrum-one
+    source:
+      abi: AuthorityRouter
+      address: "0x70dE0a6b7E47b5fb8Bc29504e9E6C3BEb9BDa6EA"
+      startBlock: 537625968
     mapping:
       kind: ethereum/events
       apiVersion: 0.0.9

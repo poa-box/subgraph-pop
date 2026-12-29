@@ -2864,7 +2864,7 @@ type CrossChainAdminCallReceived @entity(immutable: true) {
 }
 
 # ============================================================================================
-# ACCESS V2 — MembershipAuthority (per-org) + AuthorityRouter (protocol singleton)
+# ACCESS V2 — MembershipAuthority (per-org) + AuthorityRouter (per deployment)
 #
 # One per-org `MembershipAuthority` replaces the EligibilityModule / ToggleModule / marker-hat
 # stratum: subjects (roles + groups), the tri-state eligibility fold, the semantic permission
@@ -2916,7 +2916,7 @@ type MembershipAuthorityContract @entity(immutable: false) {
   isRouterBound: Boolean!
   registeredAt: BigInt!
   registeredAtBlock: BigInt!
-  cutoverAt: BigInt # timestamp of the router bind (the cutover moment)
+  cutoverAt: BigInt # start of the current cutover, preserved across router imports
   lastUpdatedAt: BigInt!
   transactionHash: Bytes!
   subjects: [Subject!]! @derivedFrom(field: "authority")
@@ -3291,10 +3291,10 @@ type SubjectMembershipEvent @entity(immutable: true) {
   transactionHash: Bytes!
 }
 
-# ---- AuthorityRouter (protocol-owned singleton; ONE per chain, CREATE3 address) ----
+# ---- AuthorityRouter (one row per router deployment) ----
 
 type AuthorityRouterContract @entity(immutable: false) {
-  id: Bytes! # router singleton address
+  id: Bytes! # router address
   hats: Bytes
   orgRegistry: Bytes
   paymasterHub: Bytes
